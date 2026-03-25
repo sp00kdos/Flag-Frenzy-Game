@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Flag Frenzy - Memory Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+/* COMBINED CSS FROM ORIGINAL + NEW POLISH */
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:linear-gradient(135deg,#0f0c29 0%,#302b63 50%,#24243e 100%);font-family:'Sora',sans-serif;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px; overflow-x: hidden;}
+#app{width:100%;max-width:480px;position:relative}
+.screen{display:none;animation:fadeIn .4s cubic-bezier(0.2, 0.8, 0.2, 1)}
+.screen.active{display:block;text-align:center}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px) scale(0.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+h1{font-size:40px;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#f9c74f,#f3722c,#f94144);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+h2{font-size:26px;font-weight:800;margin-bottom:16px}
+.sub{color:#aaa;font-size:15px;margin-bottom:20px}
+input{width:100%;padding:13px 16px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);color:#fff;font-size:15px;outline:none;font-family:'Sora',sans-serif;margin-bottom:12px;transition: border-color 0.2s}
+input::placeholder{color:#555}
+input:focus{border-color:rgba(249,199,79,.5)}
+button{font-family:'Sora',sans-serif;cursor:pointer;transition:all .15s;border:none}
+button:active{transform:scale(.95)}
+button:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+
+.btn-primary{width:100%;padding:14px;border-radius:12px;background:linear-gradient(90deg,#f9c74f,#f3722c);color:#1a1a2e;font-weight:800;font-size:16px;margin-bottom:10px;box-shadow: 0 4px 15px rgba(243, 114, 44, 0.3)}
+.btn-primary:hover{box-shadow: 0 6px 20px rgba(243, 114, 44, 0.5);transform:translateY(-2px)}
+.btn-ghost{width:100%;padding:13px;border-radius:12px;background:transparent;border:2px solid rgba(255,255,255,.2);color:#ccc;font-size:15px;margin-bottom:10px; display:flex; align-items:center; justify-content:center; gap:8px;}
+.btn-ghost:hover{background:rgba(255,255,255,.05)}
+
+/* DIFF */
+.diff-label{font-size:12px;color:#aaa;text-align:left;margin-bottom:7px;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+.diff-row{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:7px;margin-bottom:12px}
+.diff-btn{padding:9px 4px;border-radius:12px;font-size:12px;font-weight:700;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.12);color:#aaa;width:100%;line-height:1.3}
+.diff-btn:hover{background:rgba(255,255,255,.13)}
+.diff-btn.active{color:#1a1a2e;border-color:transparent}
+.diff-btn[data-diff="easy"].active{background:linear-gradient(90deg,#50dc50,#2eb82e)}
+.diff-btn[data-diff="medium"].active{background:linear-gradient(90deg,#f9c74f,#f3722c)}
+.diff-btn[data-diff="hard"].active{background:linear-gradient(90deg,#f94144,#c0392b)}
+.diff-btn[data-diff="extreme"].active{background:linear-gradient(135deg,#8b00ff,#ff00cc,#ff4400);color:#fff;animation:xpulse 1.5s infinite alternate}
+@keyframes xpulse{from{box-shadow:0 0 10px #8b00ff66}to{box-shadow:0 0 22px #ff00cc99,0 0 40px #8b00ff44}}
+.diff-pip{font-size:15px;display:block;margin-bottom:2px}
+
+/* MODE */
+.mode-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.mode-btn{padding:10px 8px;border-radius:12px;font-size:13px;font-weight:700;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.12);color:#aaa;width:100%}
+.mode-btn:hover{background:rgba(255,255,255,.13)}
+.mode-btn.active{background:linear-gradient(90deg,#7b5ea7,#5e3d8f);border-color:#9b7ebd;color:#fff}
+.mode-pip{font-size:18px;display:block;margin-bottom:2px}
+.mode-btn.locked{opacity:.35;pointer-events:none}
+
+/* FLAG */
+.flag-wrap{width:280px;height:180px;margin:0 auto 16px;border-radius:12px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.1);background:#1a1a2e;display:flex;align-items:center;justify-content:center;position:relative}
+.flag-wrap img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .5s ease-out;}
+.memory-icon{position:absolute;font-size:40px;opacity:0;transition:opacity .5s ease-in;pointer-events:none;}
+.flag-hidden img{opacity:0;}
+.flag-hidden .memory-icon{opacity:0.3;}
+
+/* CHOICES */
+.choices{display:grid;gap:8px;margin-top:12px}
+.choices.c2{grid-template-columns:1fr 1fr}
+.choice-btn{padding:10px 8px;border-radius:10px;font-size:13px;font-weight:600;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.12);color:#fff;width:100%;line-height:1.2}
+.choice-btn:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);transform:translateY(-2px)}
+.choice-btn.correct{background:rgba(80,220,80,.25)!important;border-color:#50dc50!important;color:#7fff7f!important;animation:cpop .35s ease}
+.choice-btn.wrong{background:rgba(230,70,70,.2)!important;border-color:#e64646!important;color:#ff9090!important;animation:cshake .35s ease}
+@keyframes cpop{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes cshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* TYPE */
+.type-wrap{margin-top:12px}
+.type-input-el{font-size:17px;text-align:center;padding:15px 16px;margin-bottom:0}
+.type-hint-el{font-size:13px;color:#aaa;margin-top:8px;min-height:18px;letter-spacing: 2px;}
+.tfb{margin-top:10px;font-size:14px;font-weight:700;min-height:24px;padding:7px 14px;border-radius:8px; display:none;}
+.tfb.ok{background:rgba(80,220,80,.15);color:#7fff7f; display:block;}
+.tfb.bad{background:rgba(230,70,70,.15);color:#ff9090; display:block;}
+.tfb.timeout{background:rgba(255,180,0,.15);color:#ffcc55; display:block;}
+.submit-btn{margin-top:10px;padding:14px;border-radius:12px;font-size:16px;font-weight:700;color:#fff;width:100%;border:none;background:linear-gradient(90deg,#7b5ea7,#5e3d8f)}
+.submit-btn.extreme-sub{background:linear-gradient(90deg,#8b00ff,#ff00cc)}
+
+/* TIMER & PROG */
+.timer-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.tbar-wrap{flex:1;background:rgba(255,255,255,.08);border-radius:6px;height:10px;overflow:hidden}
+.tbar{height:100%;border-radius:6px;transition:width .1s linear,background .3s}
+.tnum{font-size:16px;font-weight:800;min-width:34px;text-align:right}
+.prog-row{display:flex;justify-content:space-between;align-items: center;font-size:14px;color:#aaa;margin-bottom:8px;font-weight:600;}
+.prog-bar{background:rgba(255,255,255,.08);border-radius:6px;height:6px;overflow:hidden;margin-bottom:16px}
+.prog-fill{height:100%;background:linear-gradient(90deg,#f9c74f,#f3722c);transition:width .4s}
+
+/* BADGES */
+.dbadge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;letter-spacing:.5px; text-transform: uppercase;}
+.dbadge.easy{background:rgba(80,220,80,.15);color:#50dc50;border:1px solid rgba(80,220,80,.3)}
+.dbadge.medium{background:rgba(249,199,79,.15);color:#f9c74f;border:1px solid rgba(249,199,79,.3)}
+.dbadge.hard{background:rgba(249,65,68,.15);color:#f94144;border:1px solid rgba(249,65,68,.3)}
+.dbadge.extreme{background:linear-gradient(90deg,#8b00ff33,#ff00cc33);color:#dd88ff;border:1px solid #8b00ff88;animation:xpulse 1.5s infinite alternate}
+.mbadge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;letter-spacing:.5px;margin-left:5px;background:rgba(123,94,167,.2);color:#c9a8ff;border:1px solid rgba(123,94,167,.4)}
+
+/* COMBO UI */
+.combo-display { font-size: 15px; font-weight: 800; color: #ff8c00; opacity: 0; transition: opacity 0.3s ease; text-align: center; flex: 1; }
+.combo-pulse { animation: popInOut 0.4s ease-in-out; }
+@keyframes popInOut { 
+  0% { transform: scale(1); } 
+  50% { transform: scale(1.3); color: #ff3300; } 
+  100% { transform: scale(1); } 
+}
+
+/* COMPLIMENT TOAST */
+.compliment-toast {
+    position: fixed;
+    top: 50%;
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: #50dc50; 
+    text-shadow: 0px 4px 10px rgba(0,0,0,0.6);
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0;
+    animation: floatUpAndFade 2s ease-out forwards;
+}
+.side-left { left: 5%; transform: rotate(-8deg); }
+.side-right { right: 5%; transform: rotate(8deg); }
+
+@keyframes floatUpAndFade {
+    0% { opacity: 0; transform: translateY(0) scale(0.8) rotate(inherit); }
+    15% { opacity: 1; transform: translateY(-20px) scale(1.1) rotate(inherit); }
+    80% { opacity: 1; transform: translateY(-60px) scale(1) rotate(inherit); }
+    100% { opacity: 0; transform: translateY(-80px) scale(1) rotate(inherit); }
+}
+
+/* EXTREME UI */
+.xmult{display:inline-block;padding:4px 14px;border-radius:20px;font-size:14px;font-weight:800;background:linear-gradient(90deg,#8b00ff,#ff00cc);color:#fff;animation:xpulse 1.5s infinite alternate}
+
+/* RESULT & LEADERBOARD */
+.big-score{font-size:64px;font-weight:800;margin:8px 0 10px; color:#f9c74f;}
+.result-btns{display:flex;gap:10px;margin-top:20px}
+.room-box{background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.12);border-radius:14px;padding:16px;margin-top:16px}
+.room-code{font-size:24px;font-weight:800;letter-spacing:3px;color:#f9c74f;margin:6px 0 4px;font-family:monospace}
+.copy-btn{margin-top:10px;padding:8px 18px;border-radius:8px;background:rgba(249,199,79,.15);border:1px solid rgba(249,199,79,.3);color:#f9c74f;font-size:13px;cursor:pointer;font-weight:bold;}
+
+.lb-row{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px;margin-bottom:10px;text-align:left}
+.lb-row.gold{background:rgba(255,215,0,.1);border-color:rgba(255,215,0,.3)}
+.lb-medal{font-size:24px;min-width:30px}
+.lb-name{font-weight:700;font-size:16px;flex:1;}
+.lb-score{font-size:22px;font-weight:800;color:#f9c74f;}
+.back-btn{background:transparent;border:none;color:#aaa;font-size:26px;cursor:pointer;margin-right:12px;padding:0;}
+
+.loader{border:4px solid rgba(255,255,255,.1);border-top:4px solid #f9c74f;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;margin:30px auto;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* NEW: SCREEN SHAKE EFFECT */
+@keyframes screenShake {
+    0% { transform: translate(1px, 1px) rotate(0deg); }
+    10% { transform: translate(-1px, -2px) rotate(-1deg); }
+    20% { transform: translate(-3px, 0px) rotate(1deg); }
+    30% { transform: translate(3px, 2px) rotate(0deg); }
+    40% { transform: translate(1px, -1px) rotate(1deg); }
+    50% { transform: translate(-1px, 2px) rotate(-1deg); }
+    60% { transform: translate(-3px, 1px) rotate(0deg); }
+    70% { transform: translate(3px, 1px) rotate(-1deg); }
+    80% { transform: translate(-1px, -1px) rotate(1deg); }
+    90% { transform: translate(1px, 2px) rotate(0deg); }
+    100% { transform: translate(1px, -2px) rotate(-1deg); }
+}
+.shake-active {
+    animation: screenShake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- LOADING SCREEN -->
+  <div class="screen active" id="screen-loading">
+    <div style="font-size:60px;margin-bottom:8px">🌍</div>
+    <h1>Flag Frenzy</h1>
+    <p class="sub">Fetching global data...</p>
+    <div class="loader"></div>
+  </div>
+
+  <!-- HOME SCREEN -->
+  <div class="screen" id="screen-home">
+    <div style="font-size:60px;margin-bottom:8px">🌍</div>
+    <h1>Flag Frenzy</h1>
+    <p class="sub">How many flags do you know?</p>
+    <input id="inp-name" placeholder="Enter your player name..." maxlength="24"/>
+    
+    <div class="diff-label">Difficulty</div>
+    <div class="diff-row">
+      <button class="diff-btn active" data-diff="easy"><span class="diff-pip">🟢</span>Easy</button>
+      <button class="diff-btn" data-diff="medium"><span class="diff-pip">🟡</span>Medium</button>
+      <button class="diff-btn" data-diff="hard"><span class="diff-pip">🔴</span>Hard</button>
+      <button class="diff-btn" data-diff="extreme"><span class="diff-pip">💀</span>Extreme</button>
+    </div>
+    
+    <div class="diff-label">Answer Mode <span style="font-size:10px;font-weight:400;text-transform:none;color:#777;">(Extreme forces typing)</span></div>
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="mc" id="btn-mode-mc"><span class="mode-pip">🔘</span>Multiple Choice</button>
+      <button class="mode-btn" data-mode="type" id="btn-mode-type"><span class="mode-pip">⌨️</span>Type the Name</button>
+    </div>
+    
+    <div style="margin:20px 0;border-top:1px solid rgba(255,255,255,0.1);padding-top:15px">
+      <div class="diff-label" style="text-align:center">Multiplayer Leaderboard</div>
+      <input id="inp-room" placeholder="Room Code (Leave blank to create)" maxlength="24" style="text-align:center;font-family:monospace;letter-spacing:2px;text-transform:uppercase"/>
+    </div>
+    
+    <button class="btn-primary" onclick="startGame()">Play Now →</button>
+    <div style="display:flex; gap:10px;">
+        <button class="btn-ghost" style="flex:1" onclick="showLeaderboardFromHome()">🏆 Leaderboard</button>
+        <button class="btn-ghost" style="flex:1" onclick="downloadGame()">💾 Download App</button>
+    </div>
+  </div>
+
+  <!-- NORMAL PLAY SCREEN -->
+  <div class="screen" id="screen-play">
+    <div class="prog-row">
+      <span id="q-counter">Q 1 / 10</span>
+      <div id="combo-display" class="combo-display"></div>
+      <span>Score: <b id="q-score" style="color:#f9c74f">0</b></span>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    
+    <div style="margin-bottom:12px">
+      <span class="dbadge" id="bdiff">Easy</span>
+      <span class="mbadge" id="bmode">Mode</span>
+    </div>
+    
+    <div class="timer-row">
+      <div class="tbar-wrap"><div class="tbar" id="tbar"></div></div>
+      <span class="tnum" id="tnum">10</span>
+    </div>
+    
+    <div class="flag-wrap" id="flag-wrapper">
+      <div class="memory-icon">🧠</div>
+      <img id="flag-img" src="" alt="flag"/>
+    </div>
+    
+    <p style="color:#bbb;font-size:14px;margin-bottom:10px" id="q-prompt">Which country does this flag belong to?</p>
+    
+    <!-- Multi Choice Container -->
+    <div class="choices c2" id="choices-container"></div>
+    
+    <!-- Type Container -->
+    <div class="type-wrap" id="type-container" style="display:none">
+      <input class="type-input-el" id="type-inp" placeholder="Type country name…" autocomplete="off" spellcheck="false" onkeypress="handleEnter(event)"/>
+      <div class="type-hint-el" id="type-hint"></div>
+      <div class="tfb" id="type-fb"></div>
+      <button class="submit-btn" onclick="submitTypingAnswer()">Submit →</button>
+    </div>
+  </div>
+
+  <!-- EXTREME PLAY SCREEN -->
+  <div class="screen" id="screen-extreme">
+    <div class="prog-row" style="align-items:center;margin-bottom:12px;">
+      <span id="ex-ctr" style="font-weight:800;font-size:16px;">Flag #1</span>
+      <span id="ex-lives" style="font-size:24px;letter-spacing:4px">❤️❤️❤️</span>
+    </div>
+    
+    <div style="margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:10px">
+      <span class="xmult" id="ex-mult">×1</span>
+      <span style="font-size:12px;color:#aaa">Streak Multiplier</span>
+    </div>
+    
+    <div style="margin-bottom:16px">
+      <span id="ex-pts" style="font-size:42px;font-weight:800;color:#dd88ff">0</span>
+      <span style="font-size:14px;color:#666"> pts</span>
+    </div>
+    
+    <div class="timer-row">
+      <div class="tbar-wrap"><div class="tbar" id="ex-tbar"></div></div>
+      <span class="tnum" id="ex-tnum">8</span>
+    </div>
+    
+    <div class="flag-wrap" id="ex-flag-wrapper">
+      <div class="memory-icon">🧠</div>
+      <img id="ex-flag" src="" alt="flag"/>
+    </div>
+    
+    <p style="color:#bbb;font-size:14px;margin-bottom:12px">Type the <b style="color:#dd88ff">exact</b> country name!</p>
+    <input class="type-input-el" id="ex-inp" placeholder="Type country name…" autocomplete="off" spellcheck="false" style="font-size:18px;margin-bottom:10px" onkeypress="handleExtremeEnter(event)"/>
+    
+    <div class="tfb" id="ex-fb"></div>
+    <button class="submit-btn extreme-sub" onclick="submitExtremeAnswer()">Submit →</button>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div class="screen" id="screen-result">
+    <div id="res-emoji" style="font-size:70px;margin-bottom:10px">🏆</div>
+    <h2 id="res-label">Game Over!</h2>
+    <p style="color:#aaa;font-size:15px;margin-bottom:4px">Final Score</p>
+    <div class="big-score" id="res-score">0</div>
+    
+    <div class="room-box">
+      <div style="font-size:13px;color:#aaa">Your Room Code</div>
+      <div class="room-code" id="res-room">----</div>
+      <p style="font-size:12px;color:#777;margin-top:4px">Share this code with friends to compete on the same leaderboard!</p>
+      <button class="copy-btn" onclick="copyRoomCode()">📋 Copy Code</button>
+    </div>
+    
+    <div class="result-btns">
+      <button class="btn-ghost" onclick="resetToHome()">Play Again</button>
+      <button class="btn-primary" onclick="showLeaderboard()">🏆 Leaderboard</button>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD SCREEN -->
+  <div class="screen" id="screen-lb">
+    <div style="margin-bottom:20px;display:flex;align-items:center">
+      <button class="back-btn" onclick="resetToHome()">←</button>
+      <span style="font-size:22px;font-weight:800;flex:1;text-align:left;">Leaderboard</span>
+    </div>
+    <div style="font-size:14px;color:#aaa;margin-bottom:20px;text-align:left;">Room: <b id="lb-room-code" style="color:#f9c74f;font-family:monospace;font-size:16px;">----</b></div>
+    
+    <div id="lb-container">
+      <!-- Generated rows -->
+    </div>
+    
+    <button class="btn-primary" style="margin-top:20px" onclick="resetToHome()">Back to Home</button>
+  </div>
+
+</div>
+
+<script>
+// --- AUDIO SYSTEM ---
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function playSound(type) {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  const now = audioCtx.currentTime;
+  if (type === 'correct') {
+    osc.type = 'sine'; osc.frequency.setValueAtTime(523.25, now); osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.1);
+    gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc.start(now); osc.stop(now + 0.3);
+  } else if (type === 'wrong') {
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.3);
+    gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc.start(now); osc.stop(now + 0.3);
+  } else if (type === 'life_lost') {
+    osc.type = 'square'; osc.frequency.setValueAtTime(100, now); osc.frequency.exponentialRampToValueAtTime(50, now + 0.5);
+    gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+    osc.start(now); osc.stop(now + 0.5);
+  }
+}
+
+// --- GLOBAL STATE ---
+let countries = [];
+let diff = 'easy'; // easy, medium, hard, extreme
+let mode = 'mc'; // mc, type
+let playerName = 'Guest';
+let roomCode = '';
+
+// Game variables
+let currentQ = 0;
+let maxQ = 10;
+let score = 0;
+let targetCountry = null;
+let timerInt;
+let timeLeft = 10;
+let maxTime = 10;
+let flagHideTimeout;
+
+// Time Stacking & Combo variables
+let stackedTime = 0;
+let currentCombo = 0;
+
+// Extreme Mode variables
+let lives = 3;
+let combo = 0;
+let multiplier = 1;
+
+// --- UTILS ---
+function triggerScreenShake() {
+    const app = document.getElementById('app');
+    app.classList.remove('shake-active');
+    void app.offsetWidth; // trigger reflow
+    app.classList.add('shake-active');
+    setTimeout(() => app.classList.remove('shake-active'), 400);
+}
+
+function downloadGame() {
+    const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+    const blob = new Blob([htmlContent], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "flag-frenzy-memory-v2.html";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+// --- GEOGRAPHY COMPLIMENTS ---
+const geoCompliments = [
+    "You Rock (like a tectonic plate)!",
+    "Topographic Triumph!",
+    "Out of this Hemisphere!",
+    "Global Genius!",
+    "You're on the map!",
+    "Continental Crush!",
+    "Latitude Attitude!"
+];
+
+function showGeographyCompliment() {
+    const complimentEl = document.createElement('div');
+    complimentEl.classList.add('compliment-toast');
+    const randomText = geoCompliments[Math.floor(Math.random() * geoCompliments.length)];
+    complimentEl.innerText = randomText;
+    const sideClass = Math.random() > 0.5 ? 'side-left' : 'side-right';
+    complimentEl.classList.add(sideClass);
+    document.body.appendChild(complimentEl);
+    setTimeout(() => { complimentEl.remove(); }, 2000);
+}
+
+function updateComboUI() {
+    const comboEl = document.getElementById('combo-display');
+    if (currentCombo > 1) {
+        comboEl.style.opacity = "1";
+        comboEl.innerText = `${currentCombo}x COMBO!`;
+        comboEl.classList.remove('combo-pulse');
+        void comboEl.offsetWidth; // Restart animation
+        comboEl.classList.add('combo-pulse');
+    } else {
+        comboEl.style.opacity = "0";
+    }
+}
+
+// --- INITIALIZATION ---
+window.onload = async () => {
+  try {
+    const res = await fetch('https://restcountries.com/v3.1/all?fields=name,flags,region,subregion');
+    const data = await res.json();
+    countries = data.filter(c => c.flags && c.flags.svg && c.name.common);
+    switchScreen('screen-home');
+  } catch (e) {
+    alert("Failed to load global data. Check your internet connection.");
+  }
+};
+
+function switchScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// --- UI EVENT LISTENERS ---
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    diff = btn.dataset.diff;
+    if (diff === 'extreme') {
+      document.getElementById('btn-mode-mc').classList.add('locked');
+      document.getElementById('btn-mode-type').click();
+    } else {
+      document.getElementById('btn-mode-mc').classList.remove('locked');
+    }
+  };
+});
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.onclick = () => {
+    if(btn.classList.contains('locked')) return;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+  };
+});
+
+// --- GAME LOGIC ---
+function startGame() {
+  const nameInp = document.getElementById('inp-name').value.trim();
+  playerName = nameInp || 'Player' + Math.floor(Math.random()*1000);
+  
+  let roomInp = document.getElementById('inp-room').value.trim().toUpperCase();
+  if(!roomInp) roomInp = Math.random().toString(36).substring(2, 8).toUpperCase();
+  roomCode = roomInp;
+
+  score = 0; stackedTime = 0; currentCombo = 0;
+  updateComboUI();
+  
+  if (diff === 'extreme') {
+    startExtremeMode();
+  } else {
+    currentQ = 0; maxQ = 10;
+    document.getElementById('bdiff').innerText = diff.toUpperCase();
+    document.getElementById('bdiff').className = `dbadge ${diff}`;
+    document.getElementById('bmode').innerText = mode === 'mc' ? 'MULTIPLE CHOICE' : 'TYPING';
+    switchScreen('screen-play');
+    nextQuestion();
+  }
+}
+
+function getDistractors(target, count) {
+  let pool = [...countries];
+  if (diff === 'medium') pool = pool.filter(c => c.region === target.region);
+  if (diff === 'hard') pool = pool.filter(c => c.subregion === target.subregion);
+  if (pool.length <= count) pool = [...countries];
+  let options = [target];
+  while (options.length < count) {
+    const random = pool[Math.floor(Math.random() * pool.length)];
+    if (!options.includes(random)) options.push(random);
+  }
+  return options.sort(() => Math.random() - 0.5);
+}
+
+function startFlagMemoryTimer(wrapperId) {
+    clearTimeout(flagHideTimeout);
+    const wrapper = document.getElementById(wrapperId);
+    wrapper.classList.remove('flag-hidden');
+    
+    let hideDelay = 0;
+    if (diff === 'medium') hideDelay = 4000; 
+    if (diff === 'hard') hideDelay = 2500;   
+    if (diff === 'extreme') hideDelay = 1500;
+
+    if (hideDelay > 0) {
+        flagHideTimeout = setTimeout(() => {
+            wrapper.classList.add('flag-hidden');
+        }, hideDelay);
+    }
+}
+
+function nextQuestion() {
+  if (currentQ >= maxQ) return endNormalGame();
+  
+  currentQ++;
+  document.getElementById('q-counter').innerText = `Q ${currentQ} / ${maxQ}`;
+  document.getElementById('q-score').innerText = score;
+  document.getElementById('prog-fill').style.width = `${(currentQ/maxQ)*100}%`;
+  
+  targetCountry = countries[Math.floor(Math.random() * countries.length)];
+  document.getElementById('flag-img').src = targetCountry.flags.svg;
+  
+  startFlagMemoryTimer('flag-wrapper');
+  
+  let baseTime = 0;
+  if (mode === 'mc') {
+    document.getElementById('choices-container').style.display = 'grid';
+    document.getElementById('type-container').style.display = 'none';
+    setupMultipleChoice();
+    baseTime = diff === 'easy' ? 12 : (diff === 'medium' ? 10 : 8);
+  } else {
+    document.getElementById('choices-container').style.display = 'none';
+    document.getElementById('type-container').style.display = 'block';
+    setupTyping();
+    baseTime = diff === 'easy' ? 15 : (diff === 'medium' ? 12 : 10);
+  }
+  
+  maxTime = baseTime + stackedTime;
+  stackedTime = 0;
+  
+  startTimer(document.getElementById('tbar'), document.getElementById('tnum'), handleTimeout);
+}
+
+function setupMultipleChoice() {
+  const container = document.getElementById('choices-container');
+  container.innerHTML = '';
+  let optCount = 4;
+  if (diff === 'medium') optCount = 6;
+  if (diff === 'hard') optCount = 8;
+  const options = getDistractors(targetCountry, optCount);
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerText = opt.name.common;
+    btn.onclick = () => handleMCGuess(btn, opt.name.common === targetCountry.name.common);
+    container.appendChild(btn);
+  });
+}
+
+function setupTyping() {
+  const inp = document.getElementById('type-inp');
+  inp.value = ''; inp.disabled = false; inp.focus();
+  document.getElementById('type-fb').style.display = 'none';
+  document.getElementById('type-hint').innerText = '';
+}
+
+function startTimer(bar, num, timeoutCallback) {
+  clearInterval(timerInt);
+  timeLeft = maxTime;
+  bar.style.width = '100%';
+  bar.style.backgroundColor = '#50dc50';
+  num.innerText = Math.ceil(timeLeft);
+  
+  timerInt = setInterval(() => {
+    timeLeft -= 0.1;
+    let perc = (timeLeft / maxTime) * 100;
+    bar.style.width = `${perc}%`;
+    num.innerText = Math.ceil(timeLeft);
+    if(perc < 50) bar.style.backgroundColor = '#f9c74f';
+    if(perc < 20) bar.style.backgroundColor = '#e64646';
+    
+    if (mode === 'type' && perc < 50 && diff !== 'extreme') {
+      const name = targetCountry.name.common;
+      document.getElementById('type-hint').innerText = `Hint: Starts with ${name.charAt(0)}... (${name.length} letters)`;
+    }
+    
+    if (timeLeft <= 0) {
+      clearInterval(timerInt);
+      num.innerText = '0';
+      timeoutCallback();
+    }
+  }, 100);
+}
+
+function handleMCGuess(btn, isCorrect) {
+  clearInterval(timerInt);
+  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+  document.getElementById('flag-wrapper').classList.remove('flag-hidden');
+  
+  if (isCorrect) {
+    playSound('correct');
+    btn.classList.add('correct');
+    stackedTime = timeLeft;
+    currentCombo++;
+    showGeographyCompliment();
+    updateComboUI();
+    let points = Math.ceil(timeLeft * 10) * currentCombo;
+    if(diff === 'medium') points *= 2;
+    if(diff === 'hard') points *= 3;
+    score += points;
+  } else {
+    playSound('wrong');
+    btn.classList.add('wrong');
+    triggerScreenShake(); // <-- NEW SHAKE TRIGGER
+    document.querySelectorAll('.choice-btn').forEach(b => {
+      if (b.innerText === targetCountry.name.common) b.classList.add('correct');
+    });
+    stackedTime = 0; currentCombo = 0;
+    updateComboUI();
+  }
+  document.getElementById('q-score').innerText = score;
+  setTimeout(nextQuestion, 1400);
+}
+
+function handleEnter(e) { if(e.key === 'Enter') submitTypingAnswer(); }
+function submitTypingAnswer() {
+  clearInterval(timerInt);
+  const guess = document.getElementById('type-inp').value.trim().toLowerCase();
+  const actual = targetCountry.name.common.toLowerCase();
+  const fb = document.getElementById('type-fb');
+  document.getElementById('type-inp').disabled = true;
+  document.getElementById('flag-wrapper').classList.remove('flag-hidden');
+  
+  if (guess === actual || actual.includes(guess) && guess.length > 4) { 
+    playSound('correct');
+    fb.className = 'tfb ok'; fb.innerText = '✅ Correct!';
+    stackedTime = timeLeft; currentCombo++;
+    showGeographyCompliment(); updateComboUI();
+    let points = Math.ceil(timeLeft * 15) * currentCombo;
+    if(diff==='medium') points *= 2; if(diff==='hard') points *= 3;
+    score += points;
+  } else {
+    playSound('wrong');
+    triggerScreenShake(); // <-- NEW SHAKE TRIGGER
+    fb.className = 'tfb bad'; fb.innerText = `❌ It was: ${targetCountry.name.common}`;
+    stackedTime = 0; currentCombo = 0; updateComboUI();
+  }
+  document.getElementById('q-score').innerText = score;
+  setTimeout(nextQuestion, 1600);
+}
+
+function handleTimeout() {
+  playSound('wrong');
+  triggerScreenShake(); // <-- NEW SHAKE TRIGGER
+  document.getElementById('flag-wrapper').classList.remove('flag-hidden');
+  stackedTime = 0; currentCombo = 0; updateComboUI();
+  
+  if (mode === 'mc') {
+    document.querySelectorAll('.choice-btn').forEach(b => {
+      b.disabled = true;
+      if (b.innerText === targetCountry.name.common) b.classList.add('correct');
+    });
+  } else {
+    document.getElementById('type-inp').disabled = true;
+    const fb = document.getElementById('type-fb');
+    fb.className = 'tfb timeout';
+    fb.innerText = `⏰ Time's up! It was: ${targetCountry.name.common}`;
+  }
+  setTimeout(nextQuestion, 1600);
+}
+
+// --- EXTREME MODE ---
+function startExtremeMode() {
+  score = 0; currentQ = 0; lives = 3; combo = 0; multiplier = 1; stackedTime = 0; maxTime = 8; mode = 'type'; diff = 'extreme';
+  switchScreen('screen-extreme'); updateExtremeUI(); nextExtremeQuestion();
+}
+
+function updateExtremeUI() {
+  document.getElementById('ex-ctr').innerText = `Flag #${currentQ + 1}`;
+  document.getElementById('ex-pts').innerText = score;
+  let hearts = ''; for(let i=0; i<lives; i++) hearts += '❤️';
+  document.getElementById('ex-lives').innerText = hearts;
+  document.getElementById('ex-mult').innerText = `×${multiplier}`;
+}
+
+function nextExtremeQuestion() {
+  currentQ++; updateExtremeUI();
+  targetCountry = countries[Math.floor(Math.random() * countries.length)];
+  document.getElementById('ex-flag').src = targetCountry.flags.svg;
+  startFlagMemoryTimer('ex-flag-wrapper');
+  
+  const inp = document.getElementById('ex-inp');
+  inp.value = ''; inp.disabled = false; inp.focus();
+  document.getElementById('ex-fb').style.display = 'none';
+  
+  maxTime = 8 + stackedTime; stackedTime = 0;
+  startTimer(document.getElementById('ex-tbar'), document.getElementById('ex-tnum'), handleExtremeWrong);
+}
+
+function handleExtremeEnter(e) { if(e.key === 'Enter') submitExtremeAnswer(); }
+function submitExtremeAnswer() {
+  clearInterval(timerInt);
+  const guess = document.getElementById('ex-inp').value.trim().toLowerCase();
+  const actual = targetCountry.name.common.toLowerCase();
+  document.getElementById('ex-inp').disabled = true;
+  const fb = document.getElementById('ex-fb');
+  document.getElementById('ex-flag-wrapper').classList.remove('flag-hidden');
+  
+  if (guess === actual) {
+    playSound('correct');
+    combo++; if(combo % 3 === 0) multiplier++;
+    score += (100 * multiplier);
+    stackedTime = timeLeft; showGeographyCompliment();
+    fb.className = 'tfb ok'; fb.innerText = '🔥 Perfect!';
+    updateExtremeUI();
+    setTimeout(nextExtremeQuestion, 1200);
+  } else {
+    handleExtremeWrong(actual);
+  }
+}
+
+function handleExtremeWrong(actualName = targetCountry.name.common) {
+  clearInterval(timerInt);
+  playSound('life_lost');
+  triggerScreenShake(); // <-- NEW SHAKE TRIGGER
+  lives--; combo = 0; multiplier = 1; stackedTime = 0;
+  document.getElementById('ex-inp').disabled = true;
+  document.getElementById('ex-flag-wrapper').classList.remove('flag-hidden');
+  
+  const fb = document.getElementById('ex-fb');
+  fb.className = 'tfb bad';
+  fb.innerText = `❌ Wrong! It was: ${actualName}`;
+  updateExtremeUI();
+  
+  if (lives <= 0) { setTimeout(endNormalGame, 1800); } 
+  else { setTimeout(nextExtremeQuestion, 1800); }
+}
+
+// --- END GAME & LEADERBOARD ---
+function endNormalGame() {
+  saveScoreToMockLeaderboard();
+  switchScreen('screen-result');
+  document.getElementById('res-score').innerText = score;
+  document.getElementById('res-room').innerText = roomCode;
+  
+  if (score > 1000) {
+    document.getElementById('res-emoji').innerText = diff === 'extreme' ? '👑' : '🔥';
+    confetti({ particleCount: 200, spread: 90, origin: { y: 0.6 } });
+  } else {
+    document.getElementById('res-emoji').innerText = '👍';
+  }
+}
+
+function resetToHome() { switchScreen('screen-home'); }
+
+function copyRoomCode() {
+  navigator.clipboard.writeText(roomCode);
+  const btn = document.querySelector('.copy-btn');
+  btn.innerText = '✅ Copied!';
+  setTimeout(() => btn.innerText = '📋 Copy Code', 2000);
+}
+
+function saveScoreToMockLeaderboard() {
+  let boards = JSON.parse(localStorage.getItem('flagFrenzyLB')) || {};
+  if(!boards[roomCode]) boards[roomCode] = [];
+  boards[roomCode].push({ name: playerName, score: score, diff: diff, date: new Date().toISOString() });
+  boards[roomCode].sort((a,b) => b.score - a.score);
+  boards[roomCode] = boards[roomCode].slice(0, 20);
+  localStorage.setItem('flagFrenzyLB', JSON.stringify(boards));
+}
+
+function showLeaderboardFromHome() {
+  const rc = document.getElementById('inp-room').value.trim().toUpperCase();
+  if(!rc) { alert("Please enter a Room Code to view a leaderboard!"); return; }
+  roomCode = rc; showLeaderboard();
+}
+
+function showLeaderboard() {
+  switchScreen('screen-lb');
+  document.getElementById('lb-room-code').innerText = roomCode;
+  const container = document.getElementById('lb-container');
+  container.innerHTML = '';
+  
+  let boards = JSON.parse(localStorage.getItem('flagFrenzyLB')) || {};
+  let roomData = boards[roomCode] || [];
+  
+  if (roomData.length === 0) {
+    container.innerHTML = '<div style="color:#aaa;padding:20px;">No scores yet for this room. Be the first!</div>';
+    return;
+  }
+  
+  roomData.forEach((entry, index) => {
+    let medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '👤';
+    let rowClass = index === 0 ? 'lb-row gold' : 'lb-row';
+    let diffBadgeClass = entry.diff === 'extreme' ? 'extreme' : entry.diff;
+    container.innerHTML += `
+      <div class="${rowClass}">
+        <div class="lb-medal">${medal}</div>
+        <div class="lb-name">
+          ${entry.name}
+          <div style="margin-top:4px"><span class="dbadge ${diffBadgeClass}" style="font-size:9px;padding:2px 6px">${entry.diff}</span></div>
+        </div>
+        <div class="lb-score">${entry.score}</div>
+      </div>
+    `;
+  });
+}
+</script>
+</body>
+</html>
